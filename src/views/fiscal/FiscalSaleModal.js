@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Button, Empty, Input, List, Modal, Space, Spin, Typography } from "antd";
+import { Alert, Button, Empty, Input, List, Modal, Segmented, Space, Spin, Typography } from "antd";
 import { FileDoneOutlined, PrinterOutlined, SettingOutlined } from "@ant-design/icons";
 import { MODELO_LABEL, brl, fiscalApi, fiscalErrorMessage, formatDoc, onlyDigits } from "./fiscal-api";
 import { DocumentActions, StatusTag, useFiscalActions } from "./FiscalDocumentsTable";
@@ -18,6 +18,7 @@ const FiscalSaleModal = ({
   documento: initialDoc = "",
   nome: initialName = "",
   inscricaoEstadual: initialIe = "",
+  modelo: initialModelo = "nfce",
   troco = 0,
   autoEmit = false,
   onClose,
@@ -31,19 +32,22 @@ const FiscalSaleModal = ({
   const [cpfCnpj, setCpfCnpj] = useState(initialDoc);
   const [nome, setNome] = useState(initialName);
   const [ie, setIe] = useState(initialIe);
+  const [modelo, setModelo] = useState(initialModelo);
   const autoEmitted = useRef(false);
 
   const actions = useFiscalActions((updated) => setDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d))));
 
   const emit = useCallback(
-    async (doc = cpfCnpj, name = nome, inscricao = ie) => {
+    async (doc = cpfCnpj, name = nome, inscricao = ie, tipo = modelo) => {
       setEmitting(true);
       setError(null);
       try {
         const documento = onlyDigits(doc);
-        const inscricaoEstadual = documento.length === 14 ? onlyDigits(inscricao) : "";
+        const nfe = documento.length === 14 && tipo === "nfe";
+        const inscricaoEstadual = nfe ? onlyDigits(inscricao) : "";
         const result = await fiscalApi.emitForSale(vendaId, {
           destinatario: documento ? { documento, nome: name || null, inscricaoEstadual: inscricaoEstadual || null } : null,
+          modelo: nfe ? "nfe" : "nfce",
           troco,
         });
         setDocs(result.documentos);
@@ -54,7 +58,7 @@ const FiscalSaleModal = ({
         setEmitting(false);
       }
     },
-    [vendaId, cpfCnpj, nome, ie, troco]
+    [vendaId, cpfCnpj, nome, ie, modelo, troco]
   );
 
   useEffect(() => {
@@ -62,6 +66,7 @@ const FiscalSaleModal = ({
     setCpfCnpj(initialDoc);
     setNome(initialName);
     setIe(initialIe || "");
+    setModelo(initialModelo || "nfce");
     setAvisos([]);
     setError(null);
     autoEmitted.current = false;
@@ -76,7 +81,7 @@ const FiscalSaleModal = ({
         const hasActive = list.some((d) => ACTIVE.includes(d.status));
         if (autoEmit && !hasActive && !autoEmitted.current) {
           autoEmitted.current = true;
-          emit(initialDoc, initialName, initialIe || "");
+          emit(initialDoc, initialName, initialIe || "", initialModelo || "nfce");
         }
       } catch (err) {
         if (!cancelled) setError(fiscalErrorMessage(err));
@@ -186,18 +191,32 @@ const FiscalSaleModal = ({
             </Space.Compact>
             {digitsDoc.length === 14 && (
               <>
-                <Text type="secondary" style={{ fontSize: 12 }}>
-                  Venda para empresa: os produtos saem em NF-e, com o endereço buscado na Receita Federal.
-                </Text>
-                <Input
-                  value={ie}
-                  onChange={(e) => setIe(e.target.value)}
-                  placeholder="Inscrição Estadual do cliente (se a empresa tiver)"
-                  inputMode="numeric"
+                <Segmented
+                  block
+                  value={modelo}
+                  onChange={setModelo}
+                  options={[
+                    { label: "NFC-e (cupom com CNPJ)", value: "nfce" },
+                    { label: "NF-e (nota de empresa)", value: "nfe" },
+                  ]}
                 />
-                <Text type="secondary" style={{ fontSize: 12 }}>
-                  Se a SEFAZ recusar com "IE do destinatário não informada", peça a Inscrição Estadual ao cliente e preencha aqui.
-                </Text>
+                {modelo === "nfe" ? (
+                  <>
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                      NF-e usa o endereço buscado na Receita Federal. Se a empresa tiver Inscrição Estadual, preencha:
+                    </Text>
+                    <Input
+                      value={ie}
+                      onChange={(e) => setIe(e.target.value)}
+                      placeholder="Inscrição Estadual do cliente"
+                      inputMode="numeric"
+                    />
+                  </>
+                ) : (
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    O CNPJ sai impresso no cupom. Use NF-e só se o cliente pedir nota de empresa.
+                  </Text>
+                )}
               </>
             )}
             <Button type="primary" block size="large" icon={<FileDoneOutlined />} loading={emitting} onClick={() => emit()}>

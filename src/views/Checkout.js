@@ -217,6 +217,7 @@ const Checkout = () => {
   const [emitirNota, setEmitirNota] = useState(false);
   const [notaDocumento, setNotaDocumento] = useState("");
   const [notaIe, setNotaIe] = useState("");
+  const [notaModelo, setNotaModelo] = useState("nfce");
   const [fiscalSale, setFiscalSale] = useState(null);
 
   // Estados para busca
@@ -636,6 +637,7 @@ const Checkout = () => {
           documento: notaDocumento || selectedCliente?.cpf_cnpj || "",
           nome: selectedCliente?.nome || "",
           inscricaoEstadual: notaIe,
+          modelo: notaModelo,
           troco,
         });
       }
@@ -664,6 +666,7 @@ const Checkout = () => {
       setEmitirNota(fiscalDefault);
       setNotaDocumento("");
       setNotaIe("");
+      setNotaModelo("nfce");
       setSelectedCliente(null);
       setModalPagamentoVisible(false);
 
@@ -701,6 +704,7 @@ const Checkout = () => {
     emitirNota,
     notaDocumento,
     notaIe,
+    notaModelo,
     fiscalDefault,
   ]);
 
@@ -1026,6 +1030,7 @@ const Checkout = () => {
         documento={fiscalSale?.documento}
         nome={fiscalSale?.nome}
         inscricaoEstadual={fiscalSale?.inscricaoEstadual}
+        modelo={fiscalSale?.modelo}
         troco={fiscalSale?.troco}
         autoEmit
         onClose={() => setFiscalSale(null)}
@@ -1058,6 +1063,8 @@ const Checkout = () => {
             clienteDocumento={selectedCliente?.cpf_cnpj}
             notaIe={notaIe}
             setNotaIe={setNotaIe}
+            notaModelo={notaModelo}
+            setNotaModelo={setNotaModelo}
             loading={loading}
           />
 
@@ -1218,6 +1225,7 @@ const Checkout = () => {
         documento={fiscalSale?.documento}
         nome={fiscalSale?.nome}
         inscricaoEstadual={fiscalSale?.inscricaoEstadual}
+        modelo={fiscalSale?.modelo}
         troco={fiscalSale?.troco}
         autoEmit
         onClose={() => setFiscalSale(null)}
@@ -1250,6 +1258,8 @@ const Checkout = () => {
         clienteDocumento={selectedCliente?.cpf_cnpj}
         notaIe={notaIe}
         setNotaIe={setNotaIe}
+        notaModelo={notaModelo}
+        setNotaModelo={setNotaModelo}
         loading={loading}
       />
 

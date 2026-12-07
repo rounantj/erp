@@ -11,6 +11,7 @@ import {
   Form,
   InputNumber,
   Input,
+  Segmented,
   Switch,
 } from "antd";
 import {
@@ -74,6 +75,8 @@ const PaymentModal = ({
   clienteDocumento,
   notaIe,
   setNotaIe,
+  notaModelo,
+  setNotaModelo,
   loading,
 }) => {
   const notaDocDigits = String(notaDocumento || clienteDocumento || "").replace(/\D/g, "");
@@ -494,11 +497,6 @@ const PaymentModal = ({
               {emitirNota && (
                 <Form.Item
                   label="CPF ou CNPJ do cliente (opcional)"
-                  extra={
-                    notaDocDigits.length === 14
-                      ? "Venda para empresa: os produtos saem em NF-e."
-                      : undefined
-                  }
                   style={{ marginBottom: isMobile ? 8 : 16 }}
                 >
                   <Input
@@ -509,7 +507,24 @@ const PaymentModal = ({
                   />
                 </Form.Item>
               )}
-              {emitirNota && notaDocDigits.length === 14 && setNotaIe && (
+              {emitirNota && notaDocDigits.length === 14 && setNotaModelo && (
+                <Form.Item
+                  label="Tipo de nota"
+                  extra={notaModelo === "nfe" ? undefined : "O CNPJ sai impresso no cupom. Use NF-e só se o cliente pedir nota de empresa."}
+                  style={{ marginBottom: isMobile ? 8 : 16 }}
+                >
+                  <Segmented
+                    block
+                    value={notaModelo}
+                    onChange={setNotaModelo}
+                    options={[
+                      { label: "NFC-e (cupom)", value: "nfce" },
+                      { label: "NF-e (empresa)", value: "nfe" },
+                    ]}
+                  />
+                </Form.Item>
+              )}
+              {emitirNota && notaDocDigits.length === 14 && notaModelo === "nfe" && setNotaIe && (
                 <Form.Item
                   label="Inscrição Estadual do cliente"
                   extra="Preencha se a empresa tiver IE. Sem ela, a SEFAZ pode recusar a NF-e."
