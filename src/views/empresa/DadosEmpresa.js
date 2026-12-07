@@ -111,9 +111,10 @@ const CAPABILITIES = [
   {
     key: "nfse",
     flag: "nfse_enabled",
-    title: "Nota fiscal de serviço",
+    title: "Nota fiscal de serviço (opcional)",
     subtitle: "NFS-e · cópias, impressões e outros serviços",
     needs: ["regime", "dados", "endereco", "certificado", "nfse"],
+    fallback: "Sem ela, os serviços saem na NFC-e/NF-e junto com os produtos.",
   },
 ];
 
@@ -520,7 +521,7 @@ const DadosEmpresa = ({ focus }) => {
         />
       );
     }
-    if (!enabled) {
+    if (!enabled || cap.fallback) {
       return (
         <StatusRow
           key={cap.key}
@@ -529,14 +530,21 @@ const DadosEmpresa = ({ focus }) => {
           title={cap.title}
           subtitle={cap.subtitle}
           status={
-            missing.length ? (
-              <span>
-                <Text type="secondary">Desligada. Para usar, falta: </Text>
-                {missingLinks(missing)}
-              </span>
-            ) : (
-              <Text type="secondary">Tudo pronto, só está desligada</Text>
-            )
+            <Space direction="vertical" size={0}>
+              {missing.length ? (
+                <span>
+                  <Text type="secondary">{enabled ? "Para usar, falta: " : "Desligada. Para usar, falta: "}</Text>
+                  {missingLinks(missing)}
+                </span>
+              ) : (
+                <Text type="secondary">Tudo pronto, só está desligada</Text>
+              )}
+              {cap.fallback && (
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  {cap.fallback}
+                </Text>
+              )}
+            </Space>
           }
           action={
             !missing.length && (
