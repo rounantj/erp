@@ -57,6 +57,66 @@ export const totalsByPayment = (vendas) => {
 
 export const isActiveSale = (v) => v.exclusionStatus !== "approved";
 
+const itemQty = (item) => Number(item?.qtd ?? item?.quantidade ?? 1) || 0;
+const itemGross = (item) => itemQty(item) * (Number(item?.valorEditado ?? item?.valor) || 0);
+
+/**
+ * Quanto saiu dos produtos de produção própria. O desconto da venda é dividido
+ * entre os itens na proporção do valor de cada um.
+ */
+export const ownProductionSummary = (vendas) => {
+  const itens = new Map();
+  const linhas = new Map();
+  let total = 0;
+  let custo = 0;
+  let vendasComProprios = 0;
+  vendas.forEach((venda) => {
+    const produtos = Array.isArray(venda.produtos) ? venda.produtos : [];
+    const bruto = produtos.reduce((acc, item) => acc + itemGross(item), 0);
+    if (!bruto) return;
+    const fator = saleTotal(venda) / bruto;
+    let tem = false;
+    produtos.forEach((item) => {
+      if (!item?.producaoPropria) return;
+      tem = true;
+      const valor = itemGross(item) * fator;
+      const qtd = itemQty(item);
+      const unitario = item.custoProducao === null || item.custoProducao === undefined ? null : Number(item.custoProducao);
+      const custoItem = unitario === null ? 0 : unitario * qtd;
+      const nomeLinha = item.linhaPropria || "Produção própria";
+      total += valor;
+      custo += custoItem;
+      const key = String(item.id);
+      const atual = itens.get(key) || { id: item.id, descricao: item.descricao, linha: nomeLinha, quantidade: 0, total: 0, custo: 0, semCusto: 0 };
+      atual.quantidade += qtd;
+      atual.total += valor;
+      atual.custo += custoItem;
+      if (unitario === null) atual.semCusto += qtd;
+      itens.set(key, atual);
+      const linha = linhas.get(nomeLinha) || { nome: nomeLinha, total: 0, custo: 0, quantidade: 0 };
+      linha.total += valor;
+      linha.custo += custoItem;
+      linha.quantidade += qtd;
+      linhas.set(nomeLinha, linha);
+    });
+    if (tem) vendasComProprios += 1;
+  });
+  const listaItens = [...itens.values()]
+    .map((i) => ({ ...i, custoUnitario: i.quantidade > i.semCusto ? i.custo / (i.quantidade - i.semCusto) : null }))
+    .sort((a, b) => b.total - a.total);
+  return {
+    total,
+    custo,
+    vendas: vendasComProprios,
+    quantidade: listaItens.reduce((acc, i) => acc + i.quantidade, 0),
+    itensSemCusto: listaItens.filter((i) => i.semCusto > 0).length,
+    itens: listaItens,
+    linhas: [...linhas.values()]
+      .map((l) => ({ ...l, itens: listaItens.filter((i) => i.linha === l.nome) }))
+      .sort((a, b) => b.total - a.total),
+  };
+};
+
 export const fetchSales = async (start, end) => {
   const { data } = await apiIntegrator.get("/vendas", {
     params: { startDate: dayjs(start).toISOString(), endDate: dayjs(end).toISOString() },

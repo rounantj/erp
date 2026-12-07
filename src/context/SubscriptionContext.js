@@ -26,6 +26,7 @@ export const SubscriptionProvider = ({ children }) => {
   const [isReadonly, setIsReadonly] = useState(false);
   const [trialEndsAt, setTrialEndsAt] = useState(null);
   const [currentPeriodEnd, setCurrentPeriodEnd] = useState(null);
+  const [aiUsage, setAiUsage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   
@@ -54,20 +55,19 @@ export const SubscriptionProvider = ({ children }) => {
         setPlan(data.plan);
         setFeatures(data.features || {});
         setStatus(data.status);
-        setCanAccess(data.canAccess);
+        setCanAccess(data.canAccess !== false);
         setTrialEndsAt(data.trialEndsAt);
         setCurrentPeriodEnd(data.currentPeriodEnd);
+        setAiUsage(data.aiUsage || null);
+        // O Grátis é permanente: a conta nunca fica travada, só perde os recursos pagos.
+        setIsReadonly(false);
 
-        // Determinar se está bloqueado
-        const blockedStatuses = ["readonly", "past_due", "cancelled", "expired"];
-        const blocked = blockedStatuses.includes(data.status) || !data.canAccess;
-        setIsReadonly(blocked);
-
-        // Buscar subscription completa
         setSubscription({
           id: data.subscriptionId,
           plan: data.plan,
           status: data.status,
+          downgraded: !!data.downgraded,
+          billingPeriod: data.billingPeriod,
           trialEndsAt: data.trialEndsAt,
           currentPeriodStart: data.currentPeriodStart,
           currentPeriodEnd: data.currentPeriodEnd,
@@ -169,6 +169,7 @@ export const SubscriptionProvider = ({ children }) => {
     isReadonly,
     trialEndsAt,
     currentPeriodEnd,
+    aiUsage,
     loading,
     error,
     refreshSubscription: checkSubscription,

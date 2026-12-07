@@ -45,6 +45,8 @@ import { toMoneyFormat, monthName } from "helpers/formatters";
 import ChartistGraph from "react-chartist"; // Keeping the existing chart library
 import Chartist from "chartist"; // Import Chartist for SVG manipulation
 import TopSellingItemsDashboard from "components/Dashboard/TopSellers";
+import OwnProductionSection from "components/simple/OwnProduction";
+import { fetchSales, ownProductionSummary, saleTotal } from "components/simple/sales";
 import moment from "moment";
 
 const { Title, Text } = Typography;
@@ -121,6 +123,20 @@ function Dashboard() {
   });
 
   const [loading, setLoading] = useState(false);
+  const [proprios, setProprios] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetchSales(moment().startOf("month"), moment().endOf("day"))
+      .then((vendas) => {
+        if (!alive) return;
+        setProprios({ summary: ownProductionSummary(vendas), total: vendas.reduce((acc, v) => acc + saleTotal(v), 0) });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Fetch dashboard data - memoizado para evitar recriação
   const getDataDash = useCallback(async () => {
@@ -468,6 +484,16 @@ function Dashboard() {
                 minHeight: 0,
                 WebkitOverflowScrolling: "touch",
               }}>
+                {proprios && (
+                  <OwnProductionSection
+                    summary={proprios.summary}
+                    totalGeral={proprios.total}
+                    periodo="este mês"
+                    color={primary}
+                    style={{ marginBottom: 12 }}
+                  />
+                )}
+
                 {/* Divisão de Receita */}
                 <div style={mobileStyles.sectionCard}>
                   <div style={mobileStyles.sectionTitle}>
@@ -774,6 +800,16 @@ function Dashboard() {
           )}
         </Col>
       </Row>
+
+      {proprios && (
+        <OwnProductionSection
+          summary={proprios.summary}
+          totalGeral={proprios.total}
+          periodo="este mês"
+          color={primary}
+          style={{ marginBottom: 16 }}
+        />
+      )}
 
       {loading ? (
         <Card>

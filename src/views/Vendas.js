@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { Button, DatePicker, Input, Skeleton, notification } from "antd";
+import { Button, DatePicker, Input, Skeleton, Tabs, notification } from "antd";
 import {
   ArrowDownOutlined,
   ArrowUpOutlined,
@@ -18,7 +18,17 @@ import dayjs from "dayjs";
 import SimplePage, { Chips, Section, StatCard, useIsMobile } from "components/simple/SimplePage";
 import SaleList, { useSaleNotes } from "components/simple/SaleList";
 import useSaleExclusion from "components/simple/useSaleExclusion";
-import { PAYMENTS, fetchSales, money, paymentLabel, saleTotal, totalsByPayment } from "components/simple/sales";
+import { PAYMENTS, fetchSales, money, ownProductionSummary, paymentLabel, saleTotal, totalsByPayment } from "components/simple/sales";
+import OwnProductionSection from "components/simple/OwnProduction";
+import OwnProductionReport from "components/simple/OwnProductionReport";
+
+const sheetName = (name, used) => {
+  const base = String(name).replace(/[[\]:*?/\\]/g, " ").trim().slice(0, 28) || "Linha";
+  let candidate = base;
+  for (let n = 2; used.has(candidate); n++) candidate = `${base.slice(0, 25)} ${n}`;
+  used.add(candidate);
+  return candidate;
+};
 import SaleDetailsModal from "components/modalVenda";
 import FiscalSaleModal from "views/fiscal/FiscalSaleModal";
 
@@ -106,6 +116,7 @@ function Vendas() {
   const [details, setDetails] = useState(null);
   const [notaVendaId, setNotaVendaId] = useState(null);
   const [notesKey, setNotesKey] = useState(0);
+  const [aba, setAba] = useState("geral");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -146,6 +157,7 @@ function Vendas() {
   const total = useMemo(() => vendas.reduce((acc, v) => acc + saleTotal(v), 0), [vendas]);
   const pagamentos = useMemo(() => totalsByPayment(vendas), [vendas]);
   const grupos = useMemo(() => groupSales(vendas, range), [vendas, range]);
+  const proprios = useMemo(() => ownProductionSummary(vendas), [vendas]);
   const melhor = useMemo(() => grupos.rows.reduce((best, g) => (!best || g.total > best.total ? g : best), null), [grupos]);
   const pendentes = vendas.filter((v) => v.exclusionRequested && v.exclusionStatus === "pending");
   const lista = vendas.filter((v) => (filter === "pedidos" ? pendentes.includes(v) : true)).filter((v) => matches(v, search));
@@ -171,7 +183,57 @@ function Vendas() {
     sheet["!cols"] = [{ wch: 12 }, { wch: 18 }, { wch: 28 }, { wch: 22 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 20 }];
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, sheet, "Vendas");
+    if (proprios.itens.length) {
+      const own = XLSX.utils.json_to_sheet(
+        proprios.itens.map((i) => ({ Item: i.descricao, Linha: i.linha, Quantidade: i.quantidade, "Valor vendido": Number(i.total.toFixed(2)) }))
+      );
+      own["!cols"] = [{ wch: 40 }, { wch: 22 }, { wch: 12 }, { wch: 14 }];
+      XLSX.utils.book_append_sheet(book, own, "Produção própria");
+    }
     XLSX.writeFile(book, `vendas_${range[0].format("DD-MM-YYYY")}_a_${range[1].format("DD-MM-YYYY")}.xlsx`);
+  };
+
+  const periodoTexto = period === "hoje" ? "hoje" : period === "ontem" ? "ontem" : `de ${describeRange(range)}`;
+
+  const exportarProducao = () => {
+    if (!proprios.itens.length) {
+      notification.info({ message: "Não há vendas de produção própria nesse período." });
+      return;
+    }
+    const book = XLSX.utils.book_new();
+    const resumo = XLSX.utils.json_to_sheet([
+      ...proprios.linhas.map((l) => ({
+        Linha: l.nome,
+        "Unidades vendidas": l.quantidade,
+        "Valor vendido": Number(l.total.toFixed(2)),
+        "Custo a repassar": Number(l.custo.toFixed(2)),
+        "Fica para a loja": Number((l.total - l.custo).toFixed(2)),
+      })),
+      {
+        Linha: "TOTAL",
+        "Unidades vendidas": proprios.quantidade,
+        "Valor vendido": Number(proprios.total.toFixed(2)),
+        "Custo a repassar": Number(proprios.custo.toFixed(2)),
+        "Fica para a loja": Number((proprios.total - proprios.custo).toFixed(2)),
+      },
+    ]);
+    resumo["!cols"] = [{ wch: 28 }, { wch: 16 }, { wch: 14 }, { wch: 16 }, { wch: 16 }];
+    const used = new Set(["Resumo"]);
+    XLSX.utils.book_append_sheet(book, resumo, "Resumo");
+    proprios.linhas.forEach((l) => {
+      const sheet = XLSX.utils.json_to_sheet(
+        l.itens.map((i) => ({
+          Item: i.descricao,
+          Vendidos: i.quantidade,
+          "Custo por unidade": i.custoUnitario === null ? "Não cadastrado" : Number(i.custoUnitario.toFixed(2)),
+          "Custo a repassar": Number(i.custo.toFixed(2)),
+          "Valor vendido": Number(i.total.toFixed(2)),
+        }))
+      );
+      sheet["!cols"] = [{ wch: 40 }, { wch: 10 }, { wch: 16 }, { wch: 16 }, { wch: 14 }];
+      XLSX.utils.book_append_sheet(book, sheet, sheetName(l.nome, used));
+    });
+    XLSX.writeFile(book, `producao_propria_${range[0].format("DD-MM-YYYY")}_a_${range[1].format("DD-MM-YYYY")}.xlsx`);
   };
 
   const comparacao =
@@ -234,10 +296,30 @@ function Vendas() {
           )}
         </div>
 
+        <Tabs
+          activeKey={aba}
+          onChange={setAba}
+          style={{ marginBottom: -8 }}
+          items={[
+            { key: "geral", label: "Geral" },
+            {
+              key: "propria",
+              label: (
+                <span>
+                  Produção própria
+                  {proprios.itens.length > 0 && <span style={{ marginLeft: 6, color: "#a8a29e" }}>{money(proprios.total)}</span>}
+                </span>
+              ),
+            },
+          ]}
+        />
+
         {loading && !vendas.length ? (
           <div className="sp-card">
             <Skeleton active paragraph={{ rows: 6 }} />
           </div>
+        ) : aba === "propria" ? (
+          <OwnProductionReport summary={proprios} totalGeral={total} periodo={periodoTexto} range={range} onExport={exportarProducao} />
         ) : (
           <>
             {exclusion.isAdmin && pendentes.length > 0 && filter !== "pedidos" && (
@@ -317,6 +399,8 @@ function Vendas() {
                 </Section>
               </div>
             )}
+
+            <OwnProductionSection summary={proprios} totalGeral={total} />
 
             <div className="sp-toolbar" style={{ justifyContent: "space-between" }}>
               <h3 className="sp-card-title" style={{ margin: 0 }}>

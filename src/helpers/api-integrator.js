@@ -1136,14 +1136,13 @@ export const changeSubscriptionPlanAdmin = async (subscriptionId, newPlanId) => 
 };
 
 // Trocar plano - USUÁRIO (gera link de pagamento, plano muda via webhook)
-export const changeSubscriptionPlan = async (subscriptionId, newPlanId, billingPeriod, totalAmount) => {
+export const changeSubscriptionPlan = async (subscriptionId, newPlanId, billingPeriod) => {
   try {
     const response = await api.put(
       `/subscriptions/${subscriptionId}/change-plan`,
       {
         newPlanId,
         billingPeriod,
-        totalAmount,
       }
     );
     return {
@@ -1216,11 +1215,7 @@ export const createSubscription = async (
 };
 
 // Mudar de plano
-export const changePlan = async (
-  newPlanId,
-  billingPeriod = "monthly",
-  totalAmount = null
-) => {
+export const changePlan = async (newPlanId, billingPeriod = "monthly") => {
   try {
     const companyId = getCurrentCompanyId();
     // Primeiro buscar a subscription atual
@@ -1236,7 +1231,6 @@ export const changePlan = async (
       {
         newPlanId,
         billingPeriod,
-        totalAmount,
       }
     );
     return {
@@ -1328,6 +1322,16 @@ export const getPaymentHistory = async () => {
       data: [],
       message: "Erro ao buscar histórico de pagamentos",
     };
+  }
+};
+
+// Comprar pacote extra de conversas com IA (gera link de pagamento do Asaas)
+export const buyConversationPack = async () => {
+  try {
+    const response = await api.post("/subscriptions/conversation-pack");
+    return { success: true, data: response.data.data, message: response.data.message };
+  } catch (error) {
+    return { success: false, message: error.response?.data?.message || "Erro ao gerar o pagamento do pacote" };
   }
 };
 

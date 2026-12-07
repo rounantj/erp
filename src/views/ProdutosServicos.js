@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Button, Collapse, Form, Input, InputNumber, Modal, Radio, Select, Skeleton, notification } from "antd";
+import { AutoComplete, Button, Collapse, Form, Input, InputNumber, Modal, Radio, Select, Skeleton, Switch, Tooltip, notification } from "antd";
 import {
   AppstoreOutlined,
   BarcodeOutlined,
@@ -9,8 +9,10 @@ import {
   DeleteOutlined,
   EditOutlined,
   ExclamationCircleOutlined,
+  ExperimentOutlined,
   FileTextOutlined,
   InboxOutlined,
+  InfoCircleOutlined,
   PictureOutlined,
   PlusOutlined,
   SearchOutlined,
@@ -39,6 +41,12 @@ const UNIDADES = [
 
 const isService = (p) => (p.categoria || "").toLowerCase().includes("servi");
 const cleanNcm = (ncm) => String(ncm || "").replace(/\D/g, "");
+const NCM_SEARCH_URL = "https://cosmos.bluesoft.com.br/pesquisar";
+const ncmSearchUrl = (ean, descricao) => {
+  const barcode = String(ean || "").replace(/\D/g, "");
+  const query = barcode.length >= 8 ? barcode : String(descricao || "").trim();
+  return query ? `${NCM_SEARCH_URL}?q=${encodeURIComponent(query)}` : NCM_SEARCH_URL;
+};
 const plain = (s) =>
   String(s || "")
     .toLowerCase()
@@ -54,6 +62,9 @@ const normalize = (item) => ({
   ncm: cleanNcm(item.ncm),
   unidade: item.unidade || "und",
   imageUrl: item.imageUrl || null,
+  producaoPropria: !!item.producaoPropria,
+  linhaPropria: item.linhaPropria || "",
+  custoProducao: item.custoProducao === null || item.custoProducao === undefined ? null : Number(item.custoProducao),
   stockQuantity: Number(item.stockQuantity ?? 0),
   updatedAt: item.updatedAt,
 });
@@ -76,6 +87,7 @@ const FILTERS = {
   acabou: { label: "Acabou", test: (p) => !isService(p) && p.stockQuantity <= 0 },
   acabando: { label: "Acabando", test: (p) => !isService(p) && p.stockQuantity > 0 && p.stockQuantity <= LOW_STOCK },
   semNota: { label: "Sem dados da nota", test: (p) => !isService(p) && cleanNcm(p.ncm).length !== 8 },
+  proprios: { label: "Produção própria", test: (p) => !isService(p) && p.producaoPropria },
 };
 
 const SORTS = {
@@ -170,7 +182,13 @@ export default function ProdutosServicos() {
   }, [products]);
 
   const tracksStock = groups.produtos.length > 0 && groups.acabou.length / groups.produtos.length < 0.7;
-  const filterKeys = Object.keys(FILTERS).filter((k) => tracksStock || k !== "acabou");
+  const filterKeys = Object.keys(FILTERS).filter(
+    (k) => (tracksStock || k !== "acabou") && (k !== "proprios" || groups.proprios.length > 0 || filter === "proprios")
+  );
+  const linhasProprias = useMemo(
+    () => [...new Set(products.map((p) => p.linhaPropria).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")),
+    [products]
+  );
 
   const list = useMemo(() => {
     const term = plain(search.trim());
@@ -205,6 +223,9 @@ export default function ProdutosServicos() {
         ean: editing.ean || "",
         ncm: cleanNcm(editing.ncm),
         unidade: editing.unidade || "und",
+        producaoPropria: !!editing.producaoPropria,
+        linhaPropria: editing.linhaPropria || "",
+        custoProducao: editing.custoProducao ?? null,
       }
     : {};
 
@@ -243,6 +264,9 @@ export default function ProdutosServicos() {
       ean: (values.ean || "").trim(),
       ncm: cleanNcm(values.ncm),
       unidade: values.unidade || "und",
+      producaoPropria: !servico && !!values.producaoPropria,
+      linhaPropria: !servico && values.producaoPropria ? (values.linhaPropria || "").trim() : null,
+      custoProducao: !servico && values.producaoPropria && values.custoProducao !== null && values.custoProducao !== undefined ? values.custoProducao : null,
     });
     if (!res?.success || !res.data?.id) {
       setSaving(false);
@@ -335,6 +359,8 @@ export default function ProdutosServicos() {
     ? "Nenhum produto acabando."
     : filter === "semNota"
     ? "Todos os produtos têm os dados para nota fiscal. 🎉"
+    : filter === "proprios"
+    ? "Nenhum produto marcado como produção própria."
     : "Nenhum item aqui.";
 
   return (
@@ -485,6 +511,11 @@ export default function ProdutosServicos() {
                               <BarcodeOutlined /> {p.ean}
                             </span>
                           )}
+                          {!isService(p) && p.producaoPropria && (
+                            <span style={{ color: "#7c3aed", fontWeight: 500 }}>
+                              <ExperimentOutlined /> {p.linhaPropria || "Produção própria"}
+                            </span>
+                          )}
                           {filter === "semNota" && <span style={{ color: "#b45309" }}>Falta o NCM</span>}
                         </div>
                         {canEdit && (
@@ -585,6 +616,39 @@ export default function ProdutosServicos() {
                   </div>
 
                   {!servico && (
+                    <Form.Item
+                      name="ncm"
+                      label={
+                        <span>
+                          NCM (8 números){" "}
+                          <Tooltip title="Não sabe o NCM? Clique para procurar pelo nome ou código de barras deste produto">
+                            <a
+                              href={NCM_SEARCH_URL}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                window.open(ncmSearchUrl(form.getFieldValue("ean"), form.getFieldValue("descricao")), "_blank", "noopener");
+                              }}
+                            >
+                              <InfoCircleOutlined /> Achar o NCM
+                            </a>
+                          </Tooltip>
+                        </span>
+                      }
+                      extra="Obrigatório para emitir nota. Vem na nota do fornecedor."
+                      rules={[
+                        {
+                          validator: (_, v) =>
+                            cleanNcm(v).length === 8 ? Promise.resolve() : Promise.reject(new Error(v ? "O NCM tem 8 números" : "Informe o NCM")),
+                        },
+                      ]}
+                    >
+                      <Input size="large" placeholder="Ex.: 48202000" inputMode="numeric" maxLength={10} />
+                    </Form.Item>
+                  )}
+
+                  {!servico && (
                     <Form.Item name="ean" label="Código de barras" extra="Use a câmera ou o leitor para preencher sozinho">
                       <Input
                         size="large"
@@ -597,6 +661,76 @@ export default function ProdutosServicos() {
                         }
                       />
                     </Form.Item>
+                  )}
+
+                  {!servico && (
+                    <div className="sp-card" style={{ padding: "12px 14px", marginBottom: 16, background: "#faf5ff", borderColor: "#e9d5ff" }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 600, color: "#1c1917" }}>
+                            <ExperimentOutlined style={{ color: "#7c3aed" }} /> Feito por nós (produção própria)
+                          </div>
+                          <div style={{ fontSize: 13, color: "#78716c" }}>Ligue se vocês mesmos produzem este item. As vendas dele aparecem separadas nos relatórios.</div>
+                        </div>
+                        <Form.Item name="producaoPropria" valuePropName="checked" noStyle>
+                          <Switch />
+                        </Form.Item>
+                      </div>
+                      <Form.Item
+                        noStyle
+                        shouldUpdate={(a, b) => a.producaoPropria !== b.producaoPropria || a.custoProducao !== b.custoProducao || a.valor !== b.valor}
+                      >
+                        {({ getFieldValue: get }) => {
+                          if (!get("producaoPropria")) return null;
+                          const custo = get("custoProducao");
+                          const preco = Number(get("valor") || 0);
+                          const sobra = custo !== null && custo !== undefined && preco ? preco - Number(custo) : null;
+                          return (
+                            <div className="sp-grid-2" style={{ gap: 12, marginTop: 12, gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr" }}>
+                              <Form.Item
+                                name="linhaPropria"
+                                label="Nome da linha"
+                                extra="Agrupa seus produtos nos relatórios. Ex.: Impressão 3D, Pães da casa, Bolos caseiros"
+                                style={{ marginBottom: 0 }}
+                              >
+                                <AutoComplete
+                                  size="large"
+                                  maxLength={60}
+                                  placeholder="Produção própria"
+                                  options={linhasProprias.map((value) => ({ value }))}
+                                  filterOption={(input, option) => plain(option.value).includes(plain(input))}
+                                />
+                              </Form.Item>
+                              <Form.Item
+                                name="custoProducao"
+                                label="Custo para produzir 1 unidade"
+                                extra={
+                                  sobra === null ? (
+                                    "Material, mão de obra... É o valor repassado a quem produz."
+                                  ) : (
+                                    <span style={{ color: sobra < 0 ? "#dc2626" : "#15803d" }}>
+                                      {sobra < 0 ? `Prejuízo de ${money(-sobra)} por unidade` : `Sobra ${money(sobra)} por unidade vendida`}
+                                    </span>
+                                  )
+                                }
+                                style={{ marginBottom: 0 }}
+                              >
+                                <InputNumber
+                                  size="large"
+                                  prefix="R$"
+                                  min={0}
+                                  precision={2}
+                                  decimalSeparator=","
+                                  placeholder="0,00"
+                                  inputMode="decimal"
+                                  style={{ width: "100%" }}
+                                />
+                              </Form.Item>
+                            </div>
+                          );
+                        }}
+                      </Form.Item>
+                    </div>
                   )}
 
                   <Form.Item label="Foto" extra={editing?.id ? "A foto é salva na hora." : "Aparece no caixa e no catálogo do WhatsApp."}>
@@ -617,28 +751,18 @@ export default function ProdutosServicos() {
                       items={[
                         {
                           key: "nota",
-                          label: <b style={{ fontWeight: 600 }}>Dados para nota fiscal</b>,
+                          label: <b style={{ fontWeight: 600 }}>Mais opções</b>,
                           children: (
-                            <div className="sp-grid-2" style={{ gap: 12, gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr" }}>
-                              <Form.Item
-                                name="ncm"
-                                label="NCM (8 números)"
-                                extra="Vem na nota do fornecedor. Se não souber, pergunte ao contador."
-                                rules={[{ validator: (_, v) => (!v || cleanNcm(v).length === 8 ? Promise.resolve() : Promise.reject(new Error("O NCM tem 8 números"))) }]}
-                              >
-                                <Input size="large" placeholder="Ex.: 48201000" inputMode="numeric" maxLength={10} />
-                              </Form.Item>
-                              <Form.Item name="unidade" label="Vendido por">
-                                <Select
-                                  size="large"
-                                  options={
-                                    UNIDADES.some((u) => u.value === initialValues.unidade)
-                                      ? UNIDADES
-                                      : [...UNIDADES, { value: initialValues.unidade, label: initialValues.unidade }]
-                                  }
-                                />
-                              </Form.Item>
-                            </div>
+                            <Form.Item name="unidade" label="Vendido por" style={{ maxWidth: isMobile ? "none" : 260 }}>
+                              <Select
+                                size="large"
+                                options={
+                                  UNIDADES.some((u) => u.value === initialValues.unidade)
+                                    ? UNIDADES
+                                    : [...UNIDADES, { value: initialValues.unidade, label: initialValues.unidade }]
+                                }
+                              />
+                            </Form.Item>
                           ),
                         },
                       ]}

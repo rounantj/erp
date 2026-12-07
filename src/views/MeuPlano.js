@@ -6,16 +6,17 @@ import {
   UserOutlined,
   SafetyOutlined,
   GiftOutlined,
-  PercentageOutlined
+  PercentageOutlined,
+  RobotOutlined
 } from "@ant-design/icons";
-import { message, Tag, Timeline, Empty, Divider } from "antd";
+import { message, Tag, Timeline, Empty, Divider, Progress } from "antd";
 import { SubscriptionContext } from "context/SubscriptionContext";
 import { 
   getPlans, 
-  createSubscription, 
   changePlan,
   getPaymentHistory,
-  createSingleCharge 
+  createSingleCharge,
+  buyConversationPack
 } from "helpers/api-integrator";
 import "./MeuPlano.css";
 
@@ -46,13 +47,25 @@ const getFeaturesList = (features) => {
 
 // Labels amigáveis para features
 const featureLabels = {
-  sales: "Vendas",
+  sales: "Vendas e relatórios",
   checkout: "Caixa",
-  create_products: "Criar Produtos",
-  employees: "Funcionários",
+  create_products: "Cadastro de produtos",
+  employees: "Equipe com vários usuários",
+  nota_fiscal: "Nota fiscal (NFC-e, NF-e e NFS-e)",
   curriculos: "Currículos",
-  customization: "Personalização",
-  product_images: "Imagens de Produtos",
+  customization: "Identidade visual",
+  product_images: "Fotos de produtos",
+  whatsapp_atendimento: "WhatsApp com pedidos e IA",
+  priority_support: "Suporte prioritário",
+  custom_features: "Recursos sob medida",
+};
+
+const PACK = { size: 100, price: 49.9 };
+
+const aiLine = (planItem) => {
+  const n = Number(planItem?.aiConversationsMonth || 0);
+  if (!planItem?.features?.whatsapp_atendimento) return null;
+  return n < 0 ? "Conversas com IA ilimitadas" : `${n} conversas com IA por mês`;
 };
 
 const getFeatureLabel = (feature) => featureLabels[feature] || feature;
@@ -65,7 +78,8 @@ const BILLING_PERIODS = [
 ];
 
 const MeuPlano = () => {
-  const { status, plan, subscription, refreshSubscription } = useContext(SubscriptionContext);
+  const { status, plan, subscription, aiUsage, refreshSubscription } = useContext(SubscriptionContext);
+  const [loadingPack, setLoadingPack] = useState(false);
   const [plans, setPlans] = useState([]);
   const [paymentHistory, setPaymentHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -127,9 +141,9 @@ const MeuPlano = () => {
   // Calcular preço com desconto
   const calculatePrice = (basePrice, periodId) => {
     const period = BILLING_PERIODS.find(p => p.id === periodId);
-    if (!period || basePrice === 0) return { total: 0, monthly: 0, discount: 0, savings: 0 };
+    if (!period || !Number(basePrice)) return { total: 0, monthly: 0, discount: 0, savings: 0 };
     
-    const fullPrice = basePrice * period.months;
+    const fullPrice = Number(basePrice) * period.months;
     const discount = period.discount;
     const total = fullPrice * (1 - discount / 100);
     const monthly = total / period.months;
@@ -153,10 +167,11 @@ const MeuPlano = () => {
     
     setLoadingPayment(true);
     try {
-      const priceInfo = calculatePrice(selectedPlan.price, selectedPeriod);
-      const response = subscription?.id 
-        ? await changePlan(selectedPlan.id, selectedPeriod, priceInfo.total)
-        : await createSubscription(selectedPlan.id, paymentMethod, null, selectedPeriod, priceInfo.total);
+      const response = await changePlan(selectedPlan.id, selectedPeriod);
+      if (!response?.success) {
+        message.error(response?.message || "Erro ao gerar link de pagamento.");
+        return;
+      }
       
       // Sempre redirecionar para o checkout do Asaas
       const checkoutUrl = response?.data?.paymentUrl || response?.data?.invoiceUrl;
@@ -203,6 +218,22 @@ const MeuPlano = () => {
     }
   };
 
+  const handleBuyPack = async () => {
+    setLoadingPack(true);
+    try {
+      const response = await buyConversationPack();
+      const url = response?.data?.paymentUrl || response?.data?.invoiceUrl;
+      if (url) {
+        message.success("Abrindo página de pagamento...");
+        window.open(url, "_blank", "noopener,noreferrer");
+      } else {
+        message.error(response?.message || "Erro ao gerar o pagamento do pacote.");
+      }
+    } finally {
+      setLoadingPack(false);
+    }
+  };
+
   const currentPlanFeatures = getFeaturesList(plan?.features);
   const statusConfig = getStatusConfig(status);
 
@@ -226,21 +257,32 @@ const MeuPlano = () => {
       </div>
 
       {/* Alert para pagamento pendente */}
-      {(status === "past_due" || status === "expired") && (
+      {status === "past_due" && (
         <Alert variant={statusConfig.variant} className="payment-alert">
           <div className="alert-content">
             <div>
-              <strong>{status === "past_due" ? "Pagamento em Atraso" : "Período de Teste Expirado"}</strong>
+              <strong>Pagamento em atraso</strong>
               <p className="mb-0">
-                {status === "past_due" 
-                  ? "Regularize seu pagamento para continuar usando todas as funcionalidades."
-                  : "Seu período de teste acabou. Escolha um plano para continuar."}
+                A mensalidade venceu em {formatDate(subscription?.currentPeriodEnd)}. Pague em até 5 dias depois do vencimento para não voltar ao plano Grátis.
               </p>
             </div>
             <Button variant="dark" onClick={handlePayNow} disabled={loadingPayment}>
               {loadingPayment ? <Spinner size="sm" /> : "Pagar Agora"}
             </Button>
           </div>
+        </Alert>
+      )}
+      {status === "trial" && (
+        <Alert variant="info" className="payment-alert">
+          <strong>Você está testando o plano {plan?.displayName} até {formatDate(subscription?.trialEndsAt)}.</strong>
+          <p className="mb-0">
+            No teste, a IA do WhatsApp atende até 30 conversas. Depois do teste, se você não assinar, sua conta continua no plano Grátis, sem perder nada do que já cadastrou.
+          </p>
+        </Alert>
+      )}
+      {status === "cancelled" && subscription?.currentPeriodEnd && (
+        <Alert variant="secondary" className="payment-alert">
+          Assinatura cancelada. O plano {plan?.displayName} vale até {formatDate(subscription.currentPeriodEnd)}; depois a conta passa para o Grátis.
         </Alert>
       )}
 
@@ -269,14 +311,48 @@ const MeuPlano = () => {
                   <CalendarOutlined />
                   <span>Vencimento</span>
                   <strong>
-                    {subscription?.currentPeriodEnd 
-                      ? formatDate(subscription.currentPeriodEnd)
-                      : subscription?.trialEndsAt 
-                        ? formatDate(subscription.trialEndsAt)
-                        : "-"}
+                    {plan?.neverExpires || (!Number(plan?.price) && status !== "trial")
+                      ? "Sem vencimento"
+                      : status === "trial"
+                        ? formatDate(subscription?.trialEndsAt)
+                        : formatDate(subscription?.currentPeriodEnd)}
                   </strong>
                 </div>
               </div>
+
+              {aiUsage && (
+                <>
+                  <Divider style={{ margin: "16px 0" }} />
+                  <div className="features-section">
+                    <h6>
+                      <RobotOutlined /> Conversas com IA este mês
+                    </h6>
+                    {aiUsage.limit < 0 ? (
+                      <p className="mb-0">{aiUsage.used} conversas · ilimitado</p>
+                    ) : (
+                      <>
+                        <Progress
+                          percent={aiUsage.limit ? Math.min(100, Math.round((aiUsage.used / aiUsage.limit) * 100)) : 100}
+                          status={aiUsage.exhausted ? "exception" : aiUsage.remaining <= aiUsage.limit * 0.1 ? "active" : "normal"}
+                          showInfo={false}
+                        />
+                        <p className="mb-2" style={{ fontSize: 13 }}>
+                          <strong>{aiUsage.used}</strong> de {aiUsage.limit} usadas
+                          {aiUsage.extra > 0 ? ` (inclui ${aiUsage.extra} do pacote extra)` : ""}
+                        </p>
+                        {aiUsage.exhausted && (
+                          <p className="mb-2" style={{ fontSize: 13, color: "#dc2626" }}>
+                            A cota acabou: a IA não responde novas conversas e elas ficam para a sua equipe até o próximo mês.
+                          </p>
+                        )}
+                        <Button variant="outline-dark" size="sm" onClick={handleBuyPack} disabled={loadingPack}>
+                          {loadingPack ? <Spinner size="sm" /> : `+${PACK.size} conversas por ${formatCurrency(PACK.price)}`}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
 
               <Divider style={{ margin: "16px 0" }} />
 
@@ -310,12 +386,13 @@ const MeuPlano = () => {
               <Row className="plans-grid">
                 {plans.filter(p => p.isActive && !p.isInternal).map((planItem) => {
                   const isCurrentPlan = plan?.id === planItem.id;
-                  const isFree = planItem.price === 0;
                   const isEnterprise = planItem.name === "empresarial";
+                  const isFree = !Number(planItem.price) && !isEnterprise;
                   const isProfessional = planItem.name === "profissional";
+                  const ai = aiLine(planItem);
 
                   return (
-                    <Col md={6} lg={3} key={planItem.id} className="mb-3">
+                    <Col md={6} xl={4} key={planItem.id} className="mb-3">
                       <div className={`plan-card ${isCurrentPlan ? 'current' : ''} ${isProfessional ? 'popular' : ''}`}>
                         {isProfessional && <div className="popular-tag">Mais Popular</div>}
                         
@@ -329,7 +406,7 @@ const MeuPlano = () => {
                           ) : (
                             <>
                               <span className="currency">R$</span>
-                              <span className="price-value">{Number(planItem.price).toFixed(0)}</span>
+                              <span className="price-value">{Number(planItem.price).toFixed(2).replace(".", ",")}</span>
                               <span className="price-period">/mês</span>
                             </>
                           )}
@@ -338,11 +415,12 @@ const MeuPlano = () => {
                         <div className="plan-users-info">
                           {planItem.maxUsers === -1 
                             ? "Usuários ilimitados" 
-                            : `${planItem.maxUsers} usuário${planItem.maxUsers > 1 ? 's' : ''}`}
+                            : `Até ${planItem.maxUsers} usuário${planItem.maxUsers > 1 ? 's' : ''}`}
+                          {ai && <div style={{ fontWeight: 600 }}>{ai}</div>}
                         </div>
 
                         <ul className="plan-features">
-                          {getFeaturesList(planItem.features).slice(0, 3).map((f, i) => (
+                          {getFeaturesList(planItem.features).map((f, i) => (
                             <li key={i}>
                               <CheckCircleOutlined />
                               <span>{getFeatureLabel(f)}</span>
@@ -354,9 +432,10 @@ const MeuPlano = () => {
                           variant={isCurrentPlan ? "outline-secondary" : isProfessional ? "dark" : "outline-dark"}
                           className="plan-button"
                           onClick={() => handleSelectPlan(planItem)}
-                          disabled={isCurrentPlan}
+                          disabled={isCurrentPlan || isFree}
                         >
-                          {isCurrentPlan ? "Plano Atual" : 
+                          {isCurrentPlan ? "Plano Atual" :
+                            isFree ? "Sem custo" :
                             isEnterprise ? "Falar com Vendas" : "Assinar"}
                         </Button>
                       </div>

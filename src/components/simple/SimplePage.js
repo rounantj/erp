@@ -56,7 +56,7 @@ export const Icon = ({ tone, children, size }) => {
   );
 };
 
-export const StatCard = ({ icon, tone, label, value, hint, onClick, active }) => {
+export const StatCard = ({ icon, tone, label, value, hint, onClick, active, action }) => {
   const { primary } = useThemeColor();
   const Tag = onClick ? "button" : "div";
   return (
@@ -70,6 +70,7 @@ export const StatCard = ({ icon, tone, label, value, hint, onClick, active }) =>
       <span className="sp-stat-label">{label}</span>
       <span className="sp-stat-value">{value}</span>
       {hint && <span className="sp-stat-hint">{hint}</span>}
+      {action && <span style={{ marginTop: 10, display: "block" }}>{action}</span>}
     </Tag>
   );
 };

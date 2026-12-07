@@ -67,7 +67,8 @@ export function useFiscalActions(onChange) {
 
   const cancel = (documento) => {
     let motivo = "";
-    Modal.confirm({
+    const okButtonProps = (texto) => ({ danger: true, disabled: texto.trim().length < 15 });
+    const modal = Modal.confirm({
       title: `Cancelar ${MODELO_LABEL[documento.modelo]} nº ${documento.numero}?`,
       width: 480,
       content: (
@@ -82,22 +83,19 @@ export function useFiscalActions(onChange) {
           <Input.TextArea
             rows={3}
             placeholder="Motivo do cancelamento (mínimo 15 caracteres)"
+            showCount
+            maxLength={255}
             onChange={(e) => {
               motivo = e.target.value;
+              modal.update({ okButtonProps: okButtonProps(motivo) });
             }}
           />
         </div>
       ),
       okText: "Cancelar nota",
       cancelText: "Voltar",
-      okButtonProps: { danger: true },
-      onOk: () => {
-        if (motivo.trim().length < 15) {
-          notification.warning({ message: "Descreva o motivo com pelo menos 15 caracteres" });
-          return Promise.reject();
-        }
-        return run(documento, "cancel", () => fiscalApi.cancel(documento.id, motivo.trim()), "Nota cancelada");
-      },
+      okButtonProps: okButtonProps(motivo),
+      onOk: () => run(documento, "cancel", () => fiscalApi.cancel(documento.id, motivo.trim()), "Nota cancelada"),
     });
   };
 
