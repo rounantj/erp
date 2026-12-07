@@ -396,30 +396,27 @@ const Checkout = () => {
   }, [venda]);
 
   // Adicionar produto ao carrinho
-  const adicionarProduto = (produto, qtd) => {
+  const adicionarProduto = (produto, qtd, { silent = false } = {}) => {
     if (!canSellProduct(produto)) {
-      notification.warning({
-        message: "Sem estoque",
-        description: `${produto.descricao} está com estoque 0 e não pode ser vendido.`,
-        placement: isMobile ? "top" : "topRight",
-      });
+      if (!silent) {
+        notification.warning({
+          message: "Sem estoque",
+          description: `${produto.descricao} está com estoque 0 e não pode ser vendido.`,
+          placement: isMobile ? "top" : "topRight",
+        });
+      }
       return;
     }
 
-    const produtoExistente = venda.find((item) => item.id === produto.id);
-
-    if (produtoExistente) {
-      setVenda(
-        venda.map((item) =>
-          item.id === produto.id ? { ...item, qtd: item.qtd + qtd } : item
-        )
-      );
-    } else {
-      setVenda([...venda, { ...produto, qtd }]);
-    }
+    // Atualização funcional: leituras seguidas do scanner não podem sobrescrever umas às outras.
+    setVenda((atual) =>
+      atual.some((item) => item.id === produto.id)
+        ? atual.map((item) => (item.id === produto.id ? { ...item, qtd: item.qtd + qtd } : item))
+        : [...atual, { ...produto, qtd }]
+    );
 
     // No mobile, mostrar feedback visual
-    if (isMobile) {
+    if (isMobile && !silent) {
       notification.success({
         message: "Adicionado!",
         description: produto.descricao,
@@ -451,42 +448,37 @@ const Checkout = () => {
   };
 
   // Busca por código de barras
-  const handleBarcodeSearch = async (value) => {
+  // Com `fromScanner`, o resultado volta para ser mostrado sobre a câmera em vez de notificação.
+  const handleBarcodeSearch = async (value, { fromScanner = false } = {}) => {
     if (!value) return;
 
     const codigoLimpo = value.toString().trim();
+    const avisar = (type, message, description) => {
+      if (!fromScanner) notification[type]({ message, description, placement: isMobile ? "top" : "topRight" });
+    };
 
     try {
-      setLoading(true);
+      if (!fromScanner) setLoading(true);
       const result = await findProductByCode(codigoLimpo);
 
       if (result.success && result.data) {
         const produto = result.data;
         if (!canSellProduct(produto)) {
-          notification.warning({
-            message: "Sem estoque",
-            description: `${produto.descricao} está com estoque 0 e não pode ser vendido.`,
-            placement: isMobile ? "top" : "topRight",
-          });
-          return;
+          avisar("warning", "Sem estoque", `${produto.descricao} está com estoque 0 e não pode ser vendido.`);
+          return { ok: false, message: `Sem estoque: ${produto.descricao}` };
         }
-        adicionarProduto(produto, 1);
-      } else {
-        notification.warning({
-          message: "Não encontrado",
-          description: `Código "${codigoLimpo}" não cadastrado`,
-          placement: isMobile ? "top" : "topRight",
-        });
+        adicionarProduto(produto, 1, { silent: fromScanner });
+        return { ok: true, message: `+1 ${produto.descricao}` };
       }
+      avisar("warning", "Não encontrado", `Código "${codigoLimpo}" não cadastrado`);
+      return { ok: false, message: `Não cadastrado: ${codigoLimpo}` };
     } catch (error) {
       const backendMessage =
         error?.response?.data?.message || error?.message || "Erro desconhecido";
-      notification.error({
-        message: "Erro",
-        description: backendMessage,
-      });
+      avisar("error", "Erro", backendMessage);
+      return { ok: false, message: backendMessage };
     } finally {
-      setLoading(false);
+      if (!fromScanner) setLoading(false);
     }
   };
 
@@ -496,10 +488,7 @@ const Checkout = () => {
   };
 
   // Detectar código de barras
-  const handleBarcodeDetected = (barcode) => {
-    setScannerVisible(false);
-    handleBarcodeSearch(barcode);
-  };
+  const handleBarcodeDetected = (barcode) => handleBarcodeSearch(barcode, { fromScanner: true });
 
   // Toggle forma de pagamento
   const toggleFormaPagamento = useCallback(
@@ -1064,6 +1053,7 @@ const Checkout = () => {
 
           <BarcodeScanner
             visible={scannerVisible}
+            continuous
             onDetect={handleBarcodeDetected}
             onClose={() => setScannerVisible(false)}
           />
@@ -1251,6 +1241,7 @@ const Checkout = () => {
 
       <BarcodeScanner
         visible={scannerVisible}
+        continuous
         onDetect={handleBarcodeDetected}
         onClose={() => setScannerVisible(false)}
       />
