@@ -114,30 +114,48 @@ const PaymentModal = ({
   );
 
   // Otimizar handlers para evitar re-criação
-  const handleCnpjChange = useCallback((e) => {
-    setCupomCnpj(e.target.value);
-  }, []);
+  const handleCnpjChange = useCallback(
+    (e) => {
+      setCupomCnpj(e.target.value);
+    },
+    [setCupomCnpj]
+  );
 
-  const handleObsChange = useCallback((e) => {
-    setCupomObs(e.target.value);
-  }, []);
+  const handleObsChange = useCallback(
+    (e) => {
+      setCupomObs(e.target.value);
+    },
+    [setCupomObs]
+  );
 
-  const handleCupomToggle = useCallback((checked) => {
-    setGerarCupomState(checked);
-  }, []);
+  const handleCupomToggle = useCallback(
+    (checked) => {
+      setGerarCupomState(checked);
+    },
+    [setGerarCupomState]
+  );
 
   // Otimizar handlers de pagamento
-  const handlePaymentMethodToggle = useCallback((methodKey) => {
-    toggleFormaPagamento(methodKey);
-  }, []);
+  const handlePaymentMethodToggle = useCallback(
+    (methodKey) => {
+      toggleFormaPagamento(methodKey);
+    },
+    [toggleFormaPagamento]
+  );
 
-  const handlePaymentValueChange = useCallback((forma, valor) => {
-    handleValorPagamentoChange(forma, valor);
-  }, []);
+  const handlePaymentValueChange = useCallback(
+    (forma, valor) => {
+      handleValorPagamentoChange(forma, valor);
+    },
+    [handleValorPagamentoChange]
+  );
 
-  const handleValorRecebidoChange = useCallback((valor) => {
-    setValorRecebido(valor);
-  }, []);
+  const handleValorRecebidoChange = useCallback(
+    (valor) => {
+      setValorRecebido(valor);
+    },
+    [setValorRecebido]
+  );
 
   return (
     <Modal
