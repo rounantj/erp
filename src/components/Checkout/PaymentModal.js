@@ -19,6 +19,7 @@ import {
   CreditCardOutlined,
   CheckCircleOutlined,
 } from "@ant-design/icons";
+import IeLookupLink from "views/fiscal/IeLookupLink";
 
 const { TextArea } = Input;
 
@@ -527,7 +528,12 @@ const PaymentModal = ({
               {emitirNota && notaDocDigits.length === 14 && notaModelo === "nfe" && setNotaIe && (
                 <Form.Item
                   label="Inscrição Estadual do cliente"
-                  extra="Preencha se a empresa tiver IE. Sem ela, a SEFAZ pode recusar a NF-e."
+                  extra={
+                    <span>
+                      Preencha se a empresa tiver IE. Sem ela, a SEFAZ pode recusar a NF-e.{" "}
+                      <IeLookupLink cnpj={notaDocDigits} />
+                    </span>
+                  }
                   style={{ marginBottom: isMobile ? 8 : 16 }}
                 >
                   <Input

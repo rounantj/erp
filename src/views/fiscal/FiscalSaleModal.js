@@ -3,6 +3,7 @@ import { Alert, Button, Empty, Input, List, Modal, Segmented, Space, Spin, Typog
 import { FileDoneOutlined, PrinterOutlined, SettingOutlined } from "@ant-design/icons";
 import { MODELO_LABEL, brl, fiscalApi, fiscalErrorMessage, formatDoc, onlyDigits } from "./fiscal-api";
 import { DocumentActions, StatusTag, useFiscalActions } from "./FiscalDocumentsTable";
+import IeLookupLink from "./IeLookupLink";
 
 const { Text } = Typography;
 
@@ -211,6 +212,7 @@ const FiscalSaleModal = ({
                       placeholder="Inscrição Estadual do cliente"
                       inputMode="numeric"
                     />
+                    <IeLookupLink cnpj={digitsDoc} />
                   </>
                 ) : (
                   <Text type="secondary" style={{ fontSize: 12 }}>
