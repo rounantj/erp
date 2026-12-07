@@ -12,7 +12,16 @@ const ACTIVE = ["processando", "autorizada", "contingencia"];
  * Notas de uma venda: mostra as já emitidas e permite emitir.
  * Com `autoEmit`, emite assim que abre (fluxo do caixa).
  */
-const FiscalSaleModal = ({ open, vendaId, documento: initialDoc = "", nome: initialName = "", troco = 0, autoEmit = false, onClose }) => {
+const FiscalSaleModal = ({
+  open,
+  vendaId,
+  documento: initialDoc = "",
+  nome: initialName = "",
+  inscricaoEstadual: initialIe = "",
+  troco = 0,
+  autoEmit = false,
+  onClose,
+}) => {
   const [docs, setDocs] = useState([]);
   const [avisos, setAvisos] = useState([]);
   const [ready, setReady] = useState(null);
@@ -21,18 +30,20 @@ const FiscalSaleModal = ({ open, vendaId, documento: initialDoc = "", nome: init
   const [error, setError] = useState(null);
   const [cpfCnpj, setCpfCnpj] = useState(initialDoc);
   const [nome, setNome] = useState(initialName);
+  const [ie, setIe] = useState(initialIe);
   const autoEmitted = useRef(false);
 
   const actions = useFiscalActions((updated) => setDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d))));
 
   const emit = useCallback(
-    async (doc = cpfCnpj, name = nome) => {
+    async (doc = cpfCnpj, name = nome, inscricao = ie) => {
       setEmitting(true);
       setError(null);
       try {
         const documento = onlyDigits(doc);
+        const inscricaoEstadual = documento.length === 14 ? onlyDigits(inscricao) : "";
         const result = await fiscalApi.emitForSale(vendaId, {
-          destinatario: documento ? { documento, nome: name || null } : null,
+          destinatario: documento ? { documento, nome: name || null, inscricaoEstadual: inscricaoEstadual || null } : null,
           troco,
         });
         setDocs(result.documentos);
@@ -43,13 +54,14 @@ const FiscalSaleModal = ({ open, vendaId, documento: initialDoc = "", nome: init
         setEmitting(false);
       }
     },
-    [vendaId, cpfCnpj, nome, troco]
+    [vendaId, cpfCnpj, nome, ie, troco]
   );
 
   useEffect(() => {
     if (!open || !vendaId) return;
     setCpfCnpj(initialDoc);
     setNome(initialName);
+    setIe(initialIe || "");
     setAvisos([]);
     setError(null);
     autoEmitted.current = false;
@@ -64,7 +76,7 @@ const FiscalSaleModal = ({ open, vendaId, documento: initialDoc = "", nome: init
         const hasActive = list.some((d) => ACTIVE.includes(d.status));
         if (autoEmit && !hasActive && !autoEmitted.current) {
           autoEmitted.current = true;
-          emit(initialDoc, initialName);
+          emit(initialDoc, initialName, initialIe || "");
         }
       } catch (err) {
         if (!cancelled) setError(fiscalErrorMessage(err));
@@ -173,9 +185,20 @@ const FiscalSaleModal = ({ open, vendaId, documento: initialDoc = "", nome: init
               <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome (opcional)" style={{ width: "55%" }} />
             </Space.Compact>
             {digitsDoc.length === 14 && (
-              <Text type="secondary" style={{ fontSize: 12 }}>
-                Venda para empresa: os produtos saem em NF-e, com o endereço buscado na Receita Federal.
-              </Text>
+              <>
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  Venda para empresa: os produtos saem em NF-e, com o endereço buscado na Receita Federal.
+                </Text>
+                <Input
+                  value={ie}
+                  onChange={(e) => setIe(e.target.value)}
+                  placeholder="Inscrição Estadual do cliente (se a empresa tiver)"
+                  inputMode="numeric"
+                />
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  Se a SEFAZ recusar com "IE do destinatário não informada", peça a Inscrição Estadual ao cliente e preencha aqui.
+                </Text>
+              </>
             )}
             <Button type="primary" block size="large" icon={<FileDoneOutlined />} loading={emitting} onClick={() => emit()}>
               {docs.length ? "Emitir de novo" : "Emitir nota fiscal"}

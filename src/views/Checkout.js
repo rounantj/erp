@@ -216,6 +216,7 @@ const Checkout = () => {
   const [fiscalDefault, setFiscalDefault] = useState(false);
   const [emitirNota, setEmitirNota] = useState(false);
   const [notaDocumento, setNotaDocumento] = useState("");
+  const [notaIe, setNotaIe] = useState("");
   const [fiscalSale, setFiscalSale] = useState(null);
 
   // Estados para busca
@@ -634,6 +635,7 @@ const Checkout = () => {
           vendaId: vendaSalva.data.id,
           documento: notaDocumento || selectedCliente?.cpf_cnpj || "",
           nome: selectedCliente?.nome || "",
+          inscricaoEstadual: notaIe,
           troco,
         });
       }
@@ -661,6 +663,7 @@ const Checkout = () => {
       setCupomObs("");
       setEmitirNota(fiscalDefault);
       setNotaDocumento("");
+      setNotaIe("");
       setSelectedCliente(null);
       setModalPagamentoVisible(false);
 
@@ -697,6 +700,7 @@ const Checkout = () => {
     whatsappOrder,
     emitirNota,
     notaDocumento,
+    notaIe,
     fiscalDefault,
   ]);
 
@@ -1021,6 +1025,7 @@ const Checkout = () => {
         vendaId={fiscalSale?.vendaId}
         documento={fiscalSale?.documento}
         nome={fiscalSale?.nome}
+        inscricaoEstadual={fiscalSale?.inscricaoEstadual}
         troco={fiscalSale?.troco}
         autoEmit
         onClose={() => setFiscalSale(null)}
@@ -1050,6 +1055,9 @@ const Checkout = () => {
             setEmitirNota={setEmitirNota}
             notaDocumento={notaDocumento}
             setNotaDocumento={setNotaDocumento}
+            clienteDocumento={selectedCliente?.cpf_cnpj}
+            notaIe={notaIe}
+            setNotaIe={setNotaIe}
             loading={loading}
           />
 
@@ -1209,6 +1217,7 @@ const Checkout = () => {
         vendaId={fiscalSale?.vendaId}
         documento={fiscalSale?.documento}
         nome={fiscalSale?.nome}
+        inscricaoEstadual={fiscalSale?.inscricaoEstadual}
         troco={fiscalSale?.troco}
         autoEmit
         onClose={() => setFiscalSale(null)}
@@ -1238,6 +1247,9 @@ const Checkout = () => {
         setEmitirNota={setEmitirNota}
         notaDocumento={notaDocumento}
         setNotaDocumento={setNotaDocumento}
+        clienteDocumento={selectedCliente?.cpf_cnpj}
+        notaIe={notaIe}
+        setNotaIe={setNotaIe}
         loading={loading}
       />
 

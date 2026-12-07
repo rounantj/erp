@@ -71,8 +71,12 @@ const PaymentModal = ({
   setEmitirNota,
   notaDocumento,
   setNotaDocumento,
+  clienteDocumento,
+  notaIe,
+  setNotaIe,
   loading,
 }) => {
+  const notaDocDigits = String(notaDocumento || clienteDocumento || "").replace(/\D/g, "");
   // Injetar CSS para modal fullscreen no mobile
   useEffect(() => {
     if (isMobile) {
@@ -491,7 +495,7 @@ const PaymentModal = ({
                 <Form.Item
                   label="CPF ou CNPJ do cliente (opcional)"
                   extra={
-                    String(notaDocumento || "").replace(/\D/g, "").length === 14
+                    notaDocDigits.length === 14
                       ? "Venda para empresa: os produtos saem em NF-e."
                       : undefined
                   }
@@ -500,7 +504,22 @@ const PaymentModal = ({
                   <Input
                     value={notaDocumento}
                     onChange={(e) => setNotaDocumento(e.target.value)}
-                    placeholder="Vazio = consumidor não identificado"
+                    placeholder={clienteDocumento ? `Vazio = documento do cliente (${clienteDocumento})` : "Vazio = consumidor não identificado"}
+                    size={isMobile ? "middle" : "large"}
+                  />
+                </Form.Item>
+              )}
+              {emitirNota && notaDocDigits.length === 14 && setNotaIe && (
+                <Form.Item
+                  label="Inscrição Estadual do cliente"
+                  extra="Preencha se a empresa tiver IE. Sem ela, a SEFAZ pode recusar a NF-e."
+                  style={{ marginBottom: isMobile ? 8 : 16 }}
+                >
+                  <Input
+                    value={notaIe}
+                    onChange={(e) => setNotaIe(e.target.value)}
+                    placeholder="Somente números"
+                    inputMode="numeric"
                     size={isMobile ? "middle" : "large"}
                   />
                 </Form.Item>
