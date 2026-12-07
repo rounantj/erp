@@ -12,7 +12,7 @@ import {
 } from "@ant-design/icons";
 import { EmptyState, Section, StatCard, useIsMobile } from "components/simple/SimplePage";
 import { money } from "components/simple/sales";
-import ProductionPayouts, { PayAllModal, useProductionPayouts } from "components/simple/ProductionPayouts";
+import ProductionPayouts, { PayAllModal } from "components/simple/ProductionPayouts";
 
 const qty = (n) => Number(Number(n || 0).toFixed(3)).toLocaleString("pt-BR");
 const units = (n) => `${qty(n)} ${Number(n) === 1 ? "unidade" : "unidades"}`;
@@ -83,13 +83,24 @@ function ItemRows({ itens, isMobile }) {
 }
 
 /** Aba do faturamento só com a produção própria: vendas e custos a repassar, separados por linha. */
-export default function OwnProductionReport({ summary, totalGeral, periodo, range, onExport }) {
+export default function OwnProductionReport({ summary, totalGeral, periodo, inicio, repasses, onExport }) {
   const isMobile = useIsMobile();
-  const repasses = useProductionPayouts(range);
   const [pagarTudo, setPagarTudo] = useState(false);
   const { totals, faltaPorLinha } = repasses;
   const carregando = repasses.loading && !repasses.data;
   const payouts = <ProductionPayouts payouts={repasses} linhasDoPeriodo={summary.linhas.map((l) => l.nome)} />;
+
+  const avisoAnterior = totals.abertoAntes > 0.004 && (
+    <div className="sp-note" style={{ marginTop: 0, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", borderColor: "#fecaca", background: "#fef2f2" }}>
+      <WarningOutlined style={{ color: "#dc2626", fontSize: 18 }} />
+      <span style={{ flex: "1 1 240px" }}>
+        <b>{money(totals.abertoAntes)}</b> de vendas antes de {inicio} ainda não foram repassados à produção.
+      </span>
+      <Button size="small" type="primary" danger onClick={() => setPagarTudo(true)}>
+        Repassar agora
+      </Button>
+    </div>
+  );
 
   const repasseCards = (
     <>
@@ -129,6 +140,7 @@ export default function OwnProductionReport({ summary, totalGeral, periodo, rang
   if (!summary.itens.length) {
     return (
       <div className="sp-stack">
+        {avisoAnterior}
         <div className="sp-stats">{repasseCards}</div>
         <div className="sp-card">
           <EmptyState
@@ -147,6 +159,7 @@ export default function OwnProductionReport({ summary, totalGeral, periodo, rang
 
   return (
     <div className="sp-stack">
+      {avisoAnterior}
       <div className="sp-hero">
         <small>
           <ExperimentOutlined /> Produção própria vendida {periodo}

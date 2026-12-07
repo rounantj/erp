@@ -21,6 +21,7 @@ import useSaleExclusion from "components/simple/useSaleExclusion";
 import { PAYMENTS, fetchSales, money, ownProductionSummary, paymentLabel, saleTotal, totalsByPayment } from "components/simple/sales";
 import OwnProductionSection from "components/simple/OwnProduction";
 import OwnProductionReport from "components/simple/OwnProductionReport";
+import { useProductionPayouts } from "components/simple/ProductionPayouts";
 
 const sheetName = (name, used) => {
   const base = String(name).replace(/[[\]:*?/\\]/g, " ").trim().slice(0, 28) || "Linha";
@@ -117,6 +118,7 @@ function Vendas() {
   const [notaVendaId, setNotaVendaId] = useState(null);
   const [notesKey, setNotesKey] = useState(0);
   const [aba, setAba] = useState("geral");
+  const repasses = useProductionPayouts(range);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -194,6 +196,9 @@ function Vendas() {
   };
 
   const periodoTexto = period === "hoje" ? "hoje" : period === "ontem" ? "ontem" : `de ${describeRange(range)}`;
+  const inicioTexto = range[0].format("DD/MM/YYYY");
+  const repasseAberto = repasses.totals.emAberto > 0.004;
+  const repasseAtrasado = repasses.totals.abertoAntes > 0.004;
 
   const exportarProducao = () => {
     if (!proprios.itens.length) {
@@ -254,7 +259,14 @@ function Vendas() {
       subtitle="Quanto a loja vendeu"
       actions={
         <>
-          <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={() => {
+              load();
+              repasses.load();
+            }}
+            loading={loading}
+          >
             Atualizar
           </Button>
           <Button icon={<DownloadOutlined />} onClick={exportar}>
@@ -308,6 +320,12 @@ function Vendas() {
                 <span>
                   Produção própria
                   {proprios.itens.length > 0 && <span style={{ marginLeft: 6, color: "#a8a29e" }}>{money(proprios.total)}</span>}
+                  {repasseAberto && (
+                    <span
+                      title={`${money(repasses.totals.emAberto)} ainda não repassados à produção`}
+                      style={{ marginLeft: 6, display: "inline-block", width: 8, height: 8, borderRadius: 4, background: "#dc2626", verticalAlign: "middle" }}
+                    />
+                  )}
                 </span>
               ),
             },
@@ -319,9 +337,26 @@ function Vendas() {
             <Skeleton active paragraph={{ rows: 6 }} />
           </div>
         ) : aba === "propria" ? (
-          <OwnProductionReport summary={proprios} totalGeral={total} periodo={periodoTexto} range={range} onExport={exportarProducao} />
+          <OwnProductionReport
+            summary={proprios}
+            totalGeral={total}
+            periodo={periodoTexto}
+            inicio={inicioTexto}
+            repasses={repasses}
+            onExport={exportarProducao}
+          />
         ) : (
           <>
+            {repasseAtrasado && (
+              <div className="sp-note" style={{ marginTop: 0, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", borderColor: "#fecaca", background: "#fef2f2" }}>
+                <span style={{ flex: "1 1 220px" }}>
+                  Produção própria: <b>{money(repasses.totals.abertoAntes)}</b> de vendas antes de {inicioTexto} ainda não foram repassados.
+                </span>
+                <Button size="small" onClick={() => setAba("propria")}>
+                  Ver repasses
+                </Button>
+              </div>
+            )}
             {exclusion.isAdmin && pendentes.length > 0 && filter !== "pedidos" && (
               <div className="sp-note" style={{ marginTop: 0, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 <span style={{ flex: "1 1 220px" }}>

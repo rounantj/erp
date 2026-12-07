@@ -175,6 +175,7 @@ export function useProductionPayouts(range) {
   const totals = {
     repassado: saldos.reduce((s, l) => s + l.repassado, 0),
     emAberto: saldos.reduce((s, l) => s + Math.max(0, l.falta), 0),
+    abertoAntes: saldos.reduce((s, l) => s + (l.abertoAntes || 0), 0),
     repassadoNoPeriodo: ativos.reduce((s, r) => s + Number(r.valor), 0),
   };
   const faltaPorLinha = Object.fromEntries(saldos.map((l) => [l.linha, l.falta]));
