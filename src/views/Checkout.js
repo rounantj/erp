@@ -54,14 +54,15 @@ const { Content } = Layout;
 
 // Estilos para mobile
 const mobileStyles = {
+  // Altura da área visível (100dvh): com `bottom: 0` o iPhone deixava a barra de baixo atrás da barra do navegador.
   container: {
     position: "fixed",
     top: 0,
     left: 0,
     right: 0,
-    bottom: 0,
     width: "100%",
-    height: "100%",
+    height: "100dvh",
+    paddingTop: "env(safe-area-inset-top)",
     maxWidth: "100vw",
     overflow: "hidden",
     background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
@@ -93,7 +94,7 @@ const mobileStyles = {
     borderTopLeftRadius: "24px",
     borderTopRightRadius: "24px",
     padding: "16px",
-    paddingBottom: "90px",
+    paddingBottom: "calc(90px + env(safe-area-inset-bottom))",
     overflow: "auto",
     display: "flex",
     flexDirection: "column",
@@ -102,12 +103,13 @@ const mobileStyles = {
     minHeight: 0,
   },
   bottomNav: {
-    position: "fixed",
+    position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
     width: "100%",
-    height: "70px",
+    height: "calc(70px + env(safe-area-inset-bottom))",
+    boxSizing: "border-box",
     background: "#fff",
     boxShadow: "0 -4px 20px rgba(0,0,0,0.1)",
     display: "flex",
@@ -142,8 +144,8 @@ const mobileStyles = {
     fontWeight: "500",
   },
   floatingTotal: {
-    position: "fixed",
-    bottom: "90px",
+    position: "absolute",
+    bottom: "calc(90px + env(safe-area-inset-bottom))",
     right: "16px",
     background: "linear-gradient(135deg, #11998e 0%, #38ef7d 100%)",
     color: "#fff",
