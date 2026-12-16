@@ -7,6 +7,7 @@ import {
 } from "@ant-design/icons";
 import jsPDF from "jspdf";
 import dayjs from "dayjs";
+import { dbDate } from "helpers/datetime";
 
 export const formatCnpj = (value) => {
   const digits = String(value || "").replace(/\D/g, "");
@@ -63,7 +64,7 @@ const CupomGenerator = ({
       const lineHeight = 3.5;
 
       // Dados do cupom
-      const dataHoraVenda = dayjs(saleData.createdAt).format(
+      const dataHoraVenda = dbDate(saleData.createdAt).format(
         "DD/MM/YYYY HH:mm:ss"
       );
       const cupomInfo = {
