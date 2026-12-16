@@ -10,6 +10,7 @@ import {
   WalletOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
+import { dbDate, nowSaoPauloDb } from "helpers/datetime";
 import SimplePage, { Chips, EmptyState, Section, StatCard, useIsMobile } from "components/simple/SimplePage";
 import SaleList, { useSaleNotes } from "components/simple/SaleList";
 import useSaleExclusion from "components/simple/useSaleExclusion";
@@ -67,8 +68,8 @@ const VendasDoDia = () => {
   const total = useMemo(() => vendas.reduce((acc, v) => acc + saleTotal(v), 0), [vendas]);
   const pendentes = vendas.filter((v) => v.exclusionRequested && v.exclusionStatus === "pending");
   const trocoInicial = Number(caixa?.saldoInicial) || 0;
-  const abertoDesde = caixa ? dayjs(caixa.createdAt) : null;
-  const caixaDeOutroDia = abertoDesde && !abertoDesde.isSame(dayjs(), "day");
+  const abertoDesde = caixa ? dbDate(caixa.createdAt) : null;
+  const caixaDeOutroDia = abertoDesde && !abertoDesde.isSame(nowSaoPauloDb(), "day");
 
   const lista = vendas.filter((v) => (filter === "pedidos" ? pendentes.includes(v) : true)).filter((v) => matches(v, search));
 

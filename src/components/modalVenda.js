@@ -30,6 +30,7 @@ import {
   DownloadOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
+import { dbDate } from "helpers/datetime";
 import jsPDF from "jspdf";
 import { useThemeColor } from "helpers/theme";
 import { useCompany } from "context/CompanyContext";
@@ -72,7 +73,7 @@ const useCupomGenerator = () => {
       const lineHeight = 3.5;
 
       // Dados do cupom
-      const dataHoraVenda = dayjs(saleData.createdAt).format(
+      const dataHoraVenda = dbDate(saleData.createdAt).format(
         "DD/MM/YYYY HH:mm:ss"
       );
       const cupomInfo = {
@@ -499,7 +500,7 @@ const SaleDetailsModal = ({ visible, onClose, saleData }) => {
               <Col span={8}>
                 <Statistic
                   title="Data da Venda"
-                  value={dayjs(saleData.createdAt).format("DD/MM/YYYY HH:mm")}
+                  value={dbDate(saleData.createdAt).format("DD/MM/YYYY HH:mm")}
                   prefix={<CalendarOutlined style={{ color: "#52c41a" }} />}
                   valueStyle={{ fontSize: "14px" }}
                 />

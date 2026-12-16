@@ -15,6 +15,7 @@ import {
   WalletOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
+import { dbDate } from "helpers/datetime";
 import SimplePage, { Chips, Section, StatCard, useIsMobile } from "components/simple/SimplePage";
 import SaleList, { useSaleNotes } from "components/simple/SaleList";
 import useSaleExclusion from "components/simple/useSaleExclusion";
@@ -82,7 +83,7 @@ const groupSales = (vendas, [start, end]) => {
   const label = (d) => (oneDay ? `${d.format("HH")}h` : byMonth ? d.format("MMM/YY") : d.format("ddd DD/MM"));
   const groups = new Map();
   vendas.forEach((v) => {
-    const d = dayjs(v.createdAt);
+    const d = dbDate(v.createdAt);
     const k = key(d);
     const g = groups.get(k) || { key: k, label: label(d), total: 0, count: 0 };
     g.total += saleTotal(v);
@@ -173,7 +174,7 @@ function Vendas() {
     }
     const rows = vendas.map((v) => ({
       "Nº da venda": v.id,
-      Data: dayjs(v.createdAt).format("DD/MM/YYYY HH:mm"),
+      Data: dbDate(v.createdAt).format("DD/MM/YYYY HH:mm"),
       Cliente: v.nome_cliente || "",
       "Forma de pagamento": paymentLabel(v.metodoPagamento),
       Valor: Number(v.total) || 0,

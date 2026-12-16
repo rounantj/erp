@@ -54,7 +54,7 @@ export default function SaleList({ vendas, notasPorVenda = {}, onDetails, onNota
                 <span className="sp-item-value">{money(saleTotal(venda))}</span>
               </div>
               <div className="sp-item-meta">
-                <span>{saleWhen(venda.createdAt)}</span>
+                <span>{saleWhen(venda.createdAt, { dbWallClock: true })}</span>
                 <span>{paymentLabel(venda.metodoPagamento)}</span>
                 {itemCount(venda) && <span>{itemCount(venda)}</span>}
                 {cliente && <span>{cliente}</span>}

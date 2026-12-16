@@ -16,7 +16,7 @@ const SaleBox = ({ venda }) => (
       <Text strong>{money(saleTotal(venda))}</Text>
     </div>
     <Text type="secondary" style={{ fontSize: 13 }}>
-      {saleWhen(venda.createdAt)} · {paymentLabel(venda.metodoPagamento)}
+      {saleWhen(venda.createdAt, { dbWallClock: true })} · {paymentLabel(venda.metodoPagamento)}
       {venda.nome_cliente && venda.nome_cliente !== "Cliente Padrão" ? ` · ${venda.nome_cliente}` : ""}
     </Text>
   </div>

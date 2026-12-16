@@ -1,5 +1,6 @@
 import React from "react";
 import dayjs from "dayjs";
+import { dbDate, nowSaoPauloDb } from "helpers/datetime";
 import "dayjs/locale/pt-br";
 import {
   BankOutlined,
@@ -124,9 +125,16 @@ export const fetchSales = async (start, end) => {
   return (Array.isArray(data) ? data : []).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 };
 
-export const saleWhen = (date) => {
-  const d = dayjs(date);
-  if (d.isSame(dayjs(), "day")) return `hoje às ${d.format("HH:mm")}`;
-  if (d.isSame(dayjs().subtract(1, "day"), "day")) return `ontem às ${d.format("HH:mm")}`;
+/**
+ * dbWallClock: true para createdAt de venda (TIMESTAMP gravado com o relógio de
+ * São Paulo e devolvido como se fosse UTC). Datas gravadas pelo Node com
+ * new Date() (ex.: exclusionRequestedAt) já chegam como instante correto.
+ */
+export const saleWhen = (date, { dbWallClock = false } = {}) => {
+  const parse = dbWallClock ? dbDate : dayjs;
+  const d = parse(date);
+  const now = dbWallClock ? nowSaoPauloDb() : dayjs();
+  if (d.isSame(now, "day")) return `hoje às ${d.format("HH:mm")}`;
+  if (d.isSame(now.subtract(1, "day"), "day")) return `ontem às ${d.format("HH:mm")}`;
   return d.format("DD/MM/YYYY [às] HH:mm");
 };
